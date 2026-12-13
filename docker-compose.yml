@@ -1,0 +1,11 @@
+services:
+  ryvexcoins:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:4000:4000"   # put nginx (see deploy/nginx.conf) in front for HTTPS
+    volumes:
+      - ryvexcoins-data:/data    # database + KYC uploads: back this up
+volumes:
+  ryvexcoins-data:

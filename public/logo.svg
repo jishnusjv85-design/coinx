@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset=".55" stop-color="#e3a21a"/><stop offset="1" stop-color="#a86a06"/></linearGradient>
+    <linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7bf3c"/><stop offset="1" stop-color="#c98510"/></linearGradient>
+  </defs>
+  <circle cx="64" cy="67" r="57" fill="#7a4a03"/>
+  <circle cx="64" cy="62" r="57" fill="url(#g)"/>
+  <circle cx="64" cy="62" r="45" fill="url(#f)" stroke="#fff3c4" stroke-opacity=".75" stroke-width="2.5"/>
+  <circle cx="64" cy="62" r="39" fill="none" stroke="#8a5503" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 4"/>
+  <text x="64" y="79" text-anchor="middle" font-family="Sora,Arial Black,Arial,sans-serif" font-weight="800" font-size="44" letter-spacing="-2" fill="#5a3700">RC</text>
+  <text x="64" y="77" text-anchor="middle" font-family="Sora,Arial Black,Arial,sans-serif" font-weight="800" font-size="44" letter-spacing="-2" fill="#fff6d6">RC</text>
+  <path d="M30 40a42 42 0 0 1 30-20" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>
