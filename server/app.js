@@ -13,7 +13,7 @@ import { hash, verify } from './crypto.js'
 const PROD = process.env.NODE_ENV === 'production'
 const SECRET = process.env.JWT_SECRET || (PROD ? null : 'dev-only-secret-change-me')
 if (!SECRET) throw new Error('Set JWT_SECRET in production')
-const UPLOADS = path.resolve(process.env.UPLOAD_DIR || 'data/uploads')
+const UPLOADS = path.resolve(process.env.UPLOAD_DIR || (process.env.VERCEL ? '/tmp/uploads' : 'data/uploads'))
 fs.mkdirSync(UPLOADS, { recursive: true })
 
 export const app = express()

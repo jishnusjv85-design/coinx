@@ -5,7 +5,9 @@ import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const file = process.env.DB_FILE || path.resolve('data/ryvexcoins.db')
+// On Vercel only /tmp is writable (and it is wiped between cold starts)
+const dataDir = process.env.VERCEL ? '/tmp' : 'data'
+const file = process.env.DB_FILE || path.resolve(dataDir, 'ryvexcoins.db')
 fs.mkdirSync(path.dirname(file), { recursive: true })
 export const db = new Database(file)
 db.pragma('journal_mode = WAL')
