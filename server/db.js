@@ -1,21 +1,73 @@
-// SQLite database (WAL mode). Money is stored as integer cents/paise to avoid float drift.
-// better-sqlite3 runs each transaction synchronously, so balance checks + updates are atomic:
+// SQLite-compatible database through libSQL. Money is stored as integer cents/paise to avoid float drift.
+// - TURSO_DATABASE_URL set: hosted Turso database (needed on Vercel, whose disk is wiped)
+// - otherwise: a local SQLite file (local development, Docker)
+// Transactions take the write lock before reading, so balance checks + updates are atomic:
 // two simultaneous "sell" requests can never spend the same USDT twice.
-import Database from 'better-sqlite3'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// On Vercel only /tmp is writable (and it is wiped between cold starts)
-const dataDir = process.env.VERCEL ? '/tmp' : 'data'
-const file = process.env.DB_FILE || path.resolve(dataDir, 'ryvexcoins.db')
-fs.mkdirSync(path.dirname(file), { recursive: true })
-export const db = new Database(file)
-db.pragma('journal_mode = WAL')
-db.pragma('synchronous = NORMAL')
-db.pragma('busy_timeout = 5000')
-db.pragma('foreign_keys = ON')
+const url = process.env.TURSO_DATABASE_URL || ''
+const authToken = process.env.TURSO_AUTH_TOKEN
+const remote = !!url && !url.startsWith('file:')
+// The hosted client is plain JavaScript; only local files need the native binary (which Vercel may not bundle)
+const { createClient } = remote ? await import('@libsql/client/http') : await import('@libsql/client')
 
-db.exec(`
+let client = null
+function getClient() {
+  if (client) return client
+  if (url) return (client = createClient({ url, authToken }))
+  const file = path.resolve(process.env.DB_FILE || 'data/ryvexcoins.db')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  return (client = createClient({ url: 'file:' + file }))
+}
+
+// A local file has a single writer, so writes from this process queue up here. Turso queues them itself.
+let queue = Promise.resolve()
+const lock = (fn) => {
+  if (remote) return fn()
+  const p = queue.then(fn)
+  queue = p.catch(() => {})
+  return p
+}
+
+const current = new AsyncLocalStorage() // the open transaction, if any
+const plain = (r) => r.rows.map((row) => Object.fromEntries(r.columns.map((c, i) => [c, row[i]])))
+const named = (a) => a.length === 1 && a[0] && typeof a[0] === 'object' && !Buffer.isBuffer(a[0])
+
+export const db = {
+  remote,
+  hasToken: !!authToken,
+  prepare(sql) {
+    const isRead = /^\s*select/i.test(sql)
+    const exec = (args) => {
+      const stmt = { sql, args: named(args) ? args[0] : args }
+      const t = current.getStore()
+      if (t) return t.execute(stmt)
+      return isRead ? getClient().execute(stmt) : lock(() => getClient().execute(stmt))
+    }
+    return {
+      get: async (...a) => plain(await exec(a))[0],
+      all: async (...a) => plain(await exec(a)),
+      run: async (...a) => ({ changes: (await exec(a)).rowsAffected }),
+    }
+  },
+  // Same shape as before: db.transaction(fn) returns a function that runs fn atomically
+  transaction: (fn) => (...args) => lock(async () => {
+    const t = await getClient().transaction('write')
+    try {
+      const out = await current.run(t, () => fn(...args))
+      await t.commit()
+      return out
+    } catch (e) {
+      if (!t.closed) await t.rollback().catch(() => {})
+      throw e
+    } finally { t.close() }
+  }),
+  close: () => client?.close(),
+}
+
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT NOT NULL,
   pass_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', ref_code TEXT NOT NULL UNIQUE,
@@ -52,15 +104,20 @@ CREATE TABLE IF NOT EXISTS replies (
 );
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS rate_history (at INTEGER NOT NULL, rate REAL NOT NULL);
-`)
+CREATE TABLE IF NOT EXISTS kyc_docs (user_id TEXT PRIMARY KEY REFERENCES users(id), mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL);
+`
+export async function migrate() {
+  if (!remote) await getClient().execute('PRAGMA journal_mode = WAL')
+  await getClient().executeMultiple(SCHEMA)
+}
 
 export const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 export const toC = (n) => Math.round(Number(n) * 100) // 12.34 -> 1234
 export const fromC = (c) => (c == null ? null : c / 100)
 
-export function getSettings() {
-  return JSON.parse(db.prepare("SELECT v FROM settings WHERE k='main'").get()?.v || '{}')
+export async function getSettings() {
+  return JSON.parse((await db.prepare("SELECT v FROM settings WHERE k='main'").get())?.v || '{}')
 }
-export function saveSettings(s) {
-  db.prepare("INSERT INTO settings(k,v) VALUES('main',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(JSON.stringify(s))
+export async function saveSettings(s) {
+  await db.prepare("INSERT INTO settings(k,v) VALUES('main',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(JSON.stringify(s))
 }

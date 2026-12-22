@@ -1,6 +1,6 @@
 # RyvexCoins
 
-USDT ⇄ INR trading web app: React + Vite frontend, Node/Express API, SQLite database.
+USDT ⇄ INR trading web app: React + Vite frontend, Node/Express API, SQLite database (local file, or hosted on Turso).
 
 ## Features
 
@@ -34,6 +34,16 @@ npm run dev            # frontend on http://localhost:5173 (proxies /api to :400
 ```
 
 Demo logins (only when `SEED_DEMO` is not `false`): `demo@ryvexcoins.com` / `demo123` (PIN 1234), `admin@ryvexcoins.com` / `admin123`.
+
+## Deploy (Vercel)
+
+`vercel.json` runs the React app and the API as two services. Vercel's disk is wiped between runs, so the data lives in a hosted [Turso](https://turso.tech) database (SQLite-compatible).
+
+1. In the Vercel project, open **Storage** and add **Turso** (or create a database on turso.tech).
+2. In **Settings → Environment Variables**, make sure these exist: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_PASSWORD` (8+ characters).
+3. Redeploy, then open `/api/health`. It returns `{"ok":true}`, or names the setting that is missing.
+
+Tables and the admin account are created on the first request. KYC files are stored in the database. Request rate limits are counted per server copy.
 
 ## Deploy (single server)
 
