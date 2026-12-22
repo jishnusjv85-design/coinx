@@ -33,7 +33,7 @@ npm run server         # API on http://localhost:4000 (seeds demo data on first 
 npm run dev            # frontend on http://localhost:5173 (proxies /api to :4000)
 ```
 
-Demo logins (only when `SEED_DEMO` is not `false`): `demo@ryvexcoins.com` / `demo123` (PIN 1234), `admin@ryvexcoins.com` / `admin123`.
+Demo logins (off in production unless `SEED_DEMO=true`): `demo@ryvexcoins.com` / `demo123` (PIN 1234), `admin@ryvexcoins.com` / `admin123`.
 
 ## Deploy (Vercel)
 
