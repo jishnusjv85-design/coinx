@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
+import { createContext, useCallback, useContext, useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { getDb, subscribe } from '../store'
 
 // ---------- data hook + router ----------
@@ -8,7 +9,13 @@ export function useRoute() {
   const read = () => location.hash.replace('#', '') || 'home'
   const [r, setR] = useState(read)
   useEffect(() => {
-    const f = () => { setR(read()); window.scrollTo(0, 0) }
+    const show = () => { setR(read()); window.scrollTo(0, 0) }
+    // Animate page changes with the browser's own View Transitions; older browsers just switch
+    const f = () => {
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return show()
+      const t = document.startViewTransition(() => flushSync(show))
+      for (const p of [t.ready, t.finished]) p.catch(() => {}) // skipped when the user moves on quickly
+    }
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
@@ -127,15 +134,16 @@ export function Modal({ open, title, children, onClose }) {
 
 // ---------- brand ----------
 export function CoinMark({ size = 36, muted = false }) {
+  const id = useId() // unique per coin: a shared gradient disappears when the first coin is hidden (phones)
   return (
     <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true" className={muted ? 'coin muted' : 'coin'}>
       <defs>
-        <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd76a" /><stop offset=".55" stopColor="#e3a21a" /><stop offset="1" stopColor="#a86a06" /></linearGradient>
-        <linearGradient id="cf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7bf3c" /><stop offset="1" stopColor="#c98510" /></linearGradient>
+        <linearGradient id={id + 'cg'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd76a" /><stop offset=".55" stopColor="#e3a21a" /><stop offset="1" stopColor="#a86a06" /></linearGradient>
+        <linearGradient id={id + 'cf'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7bf3c" /><stop offset="1" stopColor="#c98510" /></linearGradient>
       </defs>
       <circle cx="64" cy="67" r="57" fill="#7a4a03" />
-      <circle cx="64" cy="62" r="57" fill="url(#cg)" />
-      <circle cx="64" cy="62" r="45" fill="url(#cf)" stroke="#fff3c4" strokeOpacity=".75" strokeWidth="2.5" />
+      <circle cx="64" cy="62" r="57" fill={`url(#${id}cg)`} />
+      <circle cx="64" cy="62" r="45" fill={`url(#${id}cf)`} stroke="#fff3c4" strokeOpacity=".75" strokeWidth="2.5" />
       <circle cx="64" cy="62" r="39" fill="none" stroke="#8a5503" strokeOpacity=".45" strokeWidth="1.5" strokeDasharray="2 4" />
       <text x="64" y="79" textAnchor="middle" fontFamily="Sora,Arial Black,sans-serif" fontWeight="800" fontSize="44" letterSpacing="-2" fill="#5a3700">RC</text>
       <text x="64" y="77" textAnchor="middle" fontFamily="Sora,Arial Black,sans-serif" fontWeight="800" fontSize="44" letterSpacing="-2" fill="#fff6d6">RC</text>

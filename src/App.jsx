@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useDb, useRoute, Wordmark, CoinMark, Icon, go } from './components/ui'
 import { currentUser, logout } from './store'
 import { Login, Signup } from './pages/Auth'
@@ -6,7 +7,8 @@ import { Deposit, Buy, Sell, WithdrawInr, WithdrawUsdt } from './pages/Wallet'
 import History from './pages/History'
 import Team from './pages/Team'
 import { Banks, Kyc, Profile, Support, Notices } from './pages/Account'
-import Admin from './pages/Admin'
+
+const Admin = lazy(() => import('./pages/Admin')) // only admins download this
 
 const PAGES = { home: Home, deposit: Deposit, buy: Buy, sell: Sell, withdraw: WithdrawInr, 'withdraw-usdt': WithdrawUsdt, history: History, team: Team, banks: Banks, kyc: Kyc, profile: Profile, support: Support, notices: Notices, admin: Admin }
 
@@ -62,7 +64,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main"><Page /></main>
+      <main className="main" data-page={key}><Suspense fallback={<p className="muted">Loading…</p>}><Page /></Suspense></main>
 
       <nav className="tabs">
         {TABS.map(([r, label, ic]) => (

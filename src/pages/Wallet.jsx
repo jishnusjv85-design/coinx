@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import QRCode from 'qrcode'
 import { createDeposit, createBuy, sellUsdt, withdrawInr, withdrawUsdt, effectiveSellRate } from '../store'
 import { useDb, useRun, useToast, Field, PageHead, Icon, Btn, Modal, inr, usdt, copy, go, mask } from '../components/ui'
 
@@ -10,7 +9,7 @@ function TradeTabs({ on }) {
 
 function Qr({ text, size = 168 }) {
   const [src, setSrc] = useState('')
-  useEffect(() => { QRCode.toDataURL(text, { margin: 1, width: size * 2 }).then(setSrc).catch(() => setSrc('')) }, [text, size])
+  useEffect(() => { let live = true; import('qrcode').then((q) => (q.default || q).toDataURL(text, { margin: 1, width: size * 2 })).then((u) => live && setSrc(u)).catch(() => live && setSrc('')); return () => { live = false } }, [text, size])
   return src ? <img className="qr" src={src} width={size} height={size} alt="QR code" /> : <div className="qr" style={{ width: size, height: size }} />
 }
 

@@ -47,8 +47,8 @@ export default function RateChart({ data }) {
         {(narrow ? [0, last] : xl).map((i) => (
           <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'} className="tick">{fmt(data[i].at)}</text>
         ))}
-        <path d={area} fill="url(#ra)" />
-        <path d={line} fill="none" stroke="var(--teal)" strokeWidth="2.5" strokeLinejoin="round" />
+        <path className="fill" d={area} fill="url(#ra)" />
+        <path className="draw" pathLength="1" d={line} fill="none" stroke="var(--teal)" strokeWidth="2.5" strokeLinejoin="round" />
         <line x1={x(hv)} x2={x(hv)} y1={m.t} y2={H - m.b} className="cross" />
         <circle cx={x(hv)} cy={y(data[hv].rate)} r="5" fill="var(--bg2)" stroke="var(--teal)" strokeWidth="2.5" />
         <text x={Math.min(Math.max(x(hv), m.l + 40), w - m.r - 40)} y={Math.max(y(data[hv].rate) - 14, 14)} textAnchor="middle" className="tip">₹{data[hv].rate.toFixed(2)} · {fmt(data[hv].at)}</text>
