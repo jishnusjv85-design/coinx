@@ -389,6 +389,3 @@ if (fs.existsSync(dist)) {
   app.use(express.static(dist, { maxAge: '1h', index: false }))
   app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
-
-// Vercel starts this file directly and needs the app as the default export
-export default app

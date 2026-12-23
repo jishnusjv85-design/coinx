@@ -11,16 +11,17 @@ const url = process.env.TURSO_DATABASE_URL || ''
 const authToken = process.env.TURSO_AUTH_TOKEN
 const remote = !!url && !url.startsWith('file:')
 // The hosted client is plain JavaScript; only local files need the native binary (which Vercel may not bundle)
-const { createClient } = remote ? await import('@libsql/client/http') : await import('@libsql/client')
+const loadLibsql = () => (remote ? import('@libsql/client/http') : import('@libsql/client'))
 
 let client = null
-function getClient() {
-  if (client) return client
-  if (url) return (client = createClient({ url, authToken }))
+async function connect() {
+  const { createClient } = await loadLibsql()
+  if (url) return createClient({ url, authToken })
   const file = path.resolve(process.env.DB_FILE || 'data/ryvexcoins.db')
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  return (client = createClient({ url: 'file:' + file }))
+  return createClient({ url: 'file:' + file })
 }
+const getClient = () => (client ||= connect().catch((e) => { client = null; throw e }))
 
 // A local file has a single writer, so writes from this process queue up here. Turso queues them itself.
 let queue = Promise.resolve()
@@ -40,11 +41,12 @@ export const db = {
   hasToken: !!authToken,
   prepare(sql) {
     const isRead = /^\s*select/i.test(sql)
-    const exec = (args) => {
+    const exec = async (args) => {
       const stmt = { sql, args: named(args) ? args[0] : args }
       const t = current.getStore()
       if (t) return t.execute(stmt)
-      return isRead ? getClient().execute(stmt) : lock(() => getClient().execute(stmt))
+      const c = await getClient()
+      return isRead ? c.execute(stmt) : lock(() => c.execute(stmt))
     }
     return {
       get: async (...a) => plain(await exec(a))[0],
@@ -54,7 +56,7 @@ export const db = {
   },
   // Same shape as before: db.transaction(fn) returns a function that runs fn atomically
   transaction: (fn) => (...args) => lock(async () => {
-    const t = await getClient().transaction('write')
+    const t = await (await getClient()).transaction('write')
     try {
       const out = await current.run(t, () => fn(...args))
       await t.commit()
@@ -64,7 +66,7 @@ export const db = {
       throw e
     } finally { t.close() }
   }),
-  close: () => client?.close(),
+  close: async () => (await client)?.close(),
 }
 
 const SCHEMA = `
@@ -107,8 +109,9 @@ CREATE TABLE IF NOT EXISTS rate_history (at INTEGER NOT NULL, rate REAL NOT NULL
 CREATE TABLE IF NOT EXISTS kyc_docs (user_id TEXT PRIMARY KEY REFERENCES users(id), mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL);
 `
 export async function migrate() {
-  if (!remote) await getClient().execute('PRAGMA journal_mode = WAL')
-  await getClient().executeMultiple(SCHEMA)
+  const c = await getClient()
+  if (!remote) await c.execute('PRAGMA journal_mode = WAL')
+  await c.executeMultiple(SCHEMA)
 }
 
 export const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
